@@ -6,7 +6,7 @@
 
 ## 📸 工业风封面与实机吐纸实录
 
-| 工业设计风封面 (900×1600) | 实时走纸与毫秒监测 | 犹豫超过 2.2s 触发红灯警报 | 复古热敏锯齿实录小票 |
+| 工业设计风封面 (900×1600) | 实时走纸与毫秒监测 | 犹豫超过 4.5s 触发红灯警报 | 复古热敏锯齿实录小票 |
 | :---: | :---: | :---: | :---: |
 | <img src="./cover-900x1600.jpg" width="195" alt="正式封面" /> | <img src="./screenshots/poly-first.png" width="195" alt="实时走纸监测" /> | <img src="./screenshots/poly-alert.png" width="195" alt="犹豫警报" /> | <img src="./screenshots/poly-receipt.png" width="195" alt="热敏实录小票" /> |
 
