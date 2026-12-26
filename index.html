@@ -963,7 +963,7 @@
       tag: '微信暗流',
       short: '舍不得删的人',
       q: '微信列表里，是不是躺着一个嘴上说算了、却一直没删的人？',
-      sub: '提示：超过 2.2 秒才回答，机器将自动判定心虚波动。',
+      sub: '提示：超过 4.5 秒才回答，机器将自动判定心虚波动。',
       yesFast: { kind: 'truth', label: '坦诚得让人心疼 · 至少没骗机器' },
       yesSlow: { kind: 'lie',   label: '犹豫这么久才承认 · 你脑海刚闪过他名字吧' },
       noFast:  { kind: 'tough', label: '秒答“否”！典型的条件反射式嘴硬' },
@@ -1296,7 +1296,7 @@
 
     const item = CASES[state.idx];
     const rt = Math.max(0.18, state.elapsedOnQ);
-    const isSlow = rt >= 2.2;
+    const isSlow = rt >= 4.5;
     const outcome = isYes
       ? (isSlow ? item.yesSlow : item.yesFast)
       : (isSlow ? item.noSlow : item.noFast);
@@ -1401,8 +1401,8 @@
 
     // 根据真实行为组合判定人格
     let arch = ARCHETYPES[3];
-    if (toughCount >= 2 && avg < 2.1) arch = ARCHETYPES[0];
-    else if (lieCount >= 2 || avg >= 2.3) arch = ARCHETYPES[1];
+    if (toughCount >= 2 && avg < 4.2) arch = ARCHETYPES[0];
+    else if (lieCount >= 2 || avg >= 4.5) arch = ARCHETYPES[1];
     else if (truthCount >= 4) arch = ARCHETYPES[2];
     else if (recs[5] && recs[5].answer === '是' && recs[2] && recs[2].answer === '否') arch = ARCHETYPES[4];
 
@@ -1420,7 +1420,7 @@
     // 渲染 6 行真实毫秒实录
     els.rcRows.innerHTML = recs.map((r, i) => {
       const cls = r.kind === 'lie' ? 'rc-tag-lie' : (r.kind === 'tough' ? 'rc-tag-tough' : 'rc-tag-truth');
-      const lbl = r.kind === 'lie' ? '心虚露馅' : (r.kind === 'tough' ? (r.time >= 2.2 ? '嘴硬纠结' : '嘴硬秒答') : '平稳真话');
+      const lbl = r.kind === 'lie' ? '心虚露馅' : (r.kind === 'tough' ? (r.time >= 4.5 ? '嘴硬纠结' : '嘴硬秒答') : '平稳真话');
       return `<div class="rc-row">
         <span>0${i + 1}. ${r.short} [${r.answer}]</span>
         <span>${r.time.toFixed(2)}s · <b class="${cls}">${lbl}</b></span>
@@ -1494,17 +1494,17 @@
     if (state.phase === 'quiz' && !state.locked) {
       state.elapsedOnQ += dt;
       const t = state.elapsedOnQ;
-      state.stress = Math.min(1, t / 3.4);
+      state.stress = Math.min(1, t / 6.5);
 
       els.timerReadout.textContent = `${t.toFixed(2)}s`;
-      els.timerReadout.classList.toggle('hesitating', t >= 2.2);
+      els.timerReadout.classList.toggle('hesitating', t >= 4.5);
 
       const bpm = Math.round(74 + state.stress * 62 + Math.sin(state.clock * 4) * 3);
-      els.pressureFill.style.width = `${Math.min(100, 10 + state.stress * 90)}%`;
-      els.pressureLabel.textContent = t >= 2.2 ? `心虚预警 ${bpm} BPM` : (t >= 1.2 ? `波动上升 ${bpm} BPM` : `平稳 ${bpm} BPM`);
+      els.pressureFill.style.width = `${Math.min(100, 6 + state.stress * 94)}%`;
+      els.pressureLabel.textContent = t >= 4.5 ? `心虚预警 ${bpm} BPM` : (t >= 2.6 ? `波动上升 ${bpm} BPM` : `平稳 ${bpm} BPM`);
 
-      if (t >= 2.2) updateLeds('danger', '停顿过久 · 正在触发撒谎警报');
-      else if (t >= 1.2) updateLeds('warn', '监测到细微犹豫 · 请直觉按键');
+      if (t >= 4.5) updateLeds('danger', '停顿过久 · 正在触发撒谎警报');
+      else if (t >= 2.6) updateLeds('warn', '监测到细微犹豫 · 请直觉按键');
       else updateLeds('ok', '纸带监测中 · 请直觉作答');
 
       // 随犹豫加快的心跳低音（首次交互解锁音频后生效）
