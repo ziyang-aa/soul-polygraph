@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>心跳测谎仪 · 灵魂实录</title>
+<style>
+  :root {
+    --desk-bg: #1A1C20;
+    --chassis: #E8E4DC;
+    --chassis-hi: #F5F2EB;
+    --chassis-lo: #CFC9BE;
+    --panel-dark: #202328;
+    --panel-inset: #15171B;
+    --paper: #FAF5E8;
+    --paper-grid: rgba(186, 168, 138, 0.28);
+    --ink: #1B1D21;
+    --ink-muted: #6C6960;
+    --accent-red: #D93829;
+    --accent-red-lo: #9E2115;
+    --accent-green: #1F8A5B;
+    --accent-green-lo: #125C3C;
+    --accent-amber: #D98218;
+    --led-off: #3A3D42;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--desk-bg);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    touch-action: manipulation;
+  }
+
+  /* 9:16 舞台容器，自动等比缩放适配任何竖屏手机与桌面 */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 38% 18%, #2E323A 0%, #17191D 70%, #0E1013 100%);
+  }
+
+  #stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 720px;
+    height: 1280px;
+    flex-shrink: 0;
+    transform-origin: center center;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 42% 24%, rgba(255, 245, 224, 0.06) 0%, transparent 62%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(255, 255, 255, 0.012) 1px,
+        transparent 1px,
+        transparent 4px
+      ),
+      #1C1F24;
+  }
+
+  /* 严格避开抖音右侧 1/6 (x > 590) 和底部标题区 (y > 1095) 的主工业机身 */
+  .machine-shell {
+    position: absolute;
+    left: 26px;
+    top: 38px;
+    width: 554px;
+    height: 1044px;
+    border-radius: 34px;
+    background: linear-gradient(165deg, var(--chassis-hi) 0%, var(--chassis) 48%, var(--chassis-lo) 100%);
+    box-shadow:
+      0 28px 64px rgba(0, 0, 0, 0.62),
+      0 4px 0 #ABA497,
+      inset 0 2px 2px rgba(255, 255, 255, 0.85),
+      inset 0 -3px 6px rgba(0, 0, 0, 0.14);
+    padding: 22px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transition: transform 0.08s ease-out;
+  }
+
+  .machine-shell.shake {
+    animation: chassisShake 0.28s cubic-bezier(.36,.07,.19,.97) both;
+  }
+
+  @keyframes chassisShake {
+    15% { transform: translate(-5px, 2px); }
+    35% { transform: translate(5px, -2px); }
+    55% { transform: translate(-3px, 1px); }
+    75% { transform: translate(3px, 0); }
+    100% { transform: translate(0, 0); }
+  }
+
+  /* 顶栏：博朗风格铭牌 + LED 阵列 + 实体拨动静音开关 */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 2px solid rgba(27, 29, 33, 0.1);
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .model-badge {
+    background: var(--ink);
+    color: var(--chassis-hi);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    padding: 5px 11px;
+    border-radius: 6px;
+  }
+
+  .brand-title {
+    font-size: 23px;
+    font-weight: 900;
+    color: var(--ink);
+    letter-spacing: -0.5px;
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .step-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    background: rgba(27, 29, 33, 0.07);
+    padding: 6px 10px;
+    border-radius: 99px;
+  }
+
+  .step-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #B8B2A6;
+    transition: all 0.25s ease;
+  }
+
+  .step-dot.done {
+    background: var(--ink);
+  }
+
+  .step-dot.active {
+    background: var(--accent-red);
+    box-shadow: 0 0 8px rgba(217, 56, 41, 0.7);
+    transform: scale(1.22);
+  }
+
+  .mute-switch {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 2px solid #B5AEA1;
+    background: linear-gradient(180deg, #F8F5EE 0%, #DFD9CE 100%);
+    box-shadow: 0 3px 0 #9D968A, inset 0 1px 0 #FFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+
+  .mute-switch:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #9D968A;
+  }
+
+  .mute-switch.muted {
+    color: var(--ink-muted);
+    background: #D5CFC4;
+  }
+
+  /* 实时物理走纸记录仪视窗（核心机械美感） */
+  .polygraph-bay {
+    position: relative;
+    height: 292px;
+    border-radius: 20px;
+    background: var(--panel-dark);
+    padding: 12px;
+    box-shadow:
+      inset 0 6px 16px rgba(0, 0, 0, 0.72),
+      0 2px 0 rgba(255, 255, 255, 0.75);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .telemetry-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+
+  .led-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .led-bulb {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--led-off);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    transition: background 0.12s, box-shadow 0.12s;
+  }
+
+  .led-bulb.on-green {
+    background: #2BE085;
+    box-shadow: 0 0 10px #2BE085;
+  }
+
+  .led-bulb.on-amber {
+    background: #FFB020;
+    box-shadow: 0 0 10px #FFB020;
+  }
+
+  .led-bulb.on-red {
+    background: #FF4238;
+    box-shadow: 0 0 14px #FF4238;
+  }
+
+  .status-readout {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: #9DA5B4;
+  }
+
+  .status-readout.warn { color: #FFB020; }
+  .status-readout.danger { color: #FF574D; }
+  .status-readout.ok { color: #36E68B; }
+
+  .timer-readout {
+    font-size: 18px;
+    font-weight: 900;
+    color: #F4EFE6;
+    background: #121418;
+    padding: 4px 12px;
+    border-radius: 7px;
+    border: 1px solid #30353E;
+    min-width: 132px;
+    text-align: center;
+  }
+
+  .timer-readout.hesitating {
+    color: #FF5A52;
+    border-color: rgba(255, 90, 82, 0.55);
+  }
+
+  .paper-window {
+    position: relative;
+    flex: 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--paper);
+    box-shadow: inset 0 5px 14px rgba(0, 0, 0, 0.25);
+  }
+
+  #polyCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 纸带上的实时戳穿批注盖章浮层 */
+  .verdict-tag {
+    position: absolute;
+    left: 16px;
+    bottom: 14px;
+    max-width: 446px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    opacity: 0;
+    transform: translateY(10px) rotate(-1.6deg) scale(0.92);
+    transition: all 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+    pointer-events: none;
+    border: 3px solid currentColor;
+    background: rgba(250, 245, 232, 0.94);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  }
+
+  .verdict-tag.show {
+    opacity: 1;
+    transform: translateY(0) rotate(-1.6deg) scale(1);
+  }
+
+  .verdict-tag.lie { color: var(--accent-red); }
+  .verdict-tag.truth { color: var(--accent-green); }
+  .verdict-tag.tough { color: var(--accent-amber); }
+
+  /* 问题液晶显示面板（高对比冷白墨水屏质感） */
+  .question-panel {
+    position: relative;
+    flex: 1;
+    border-radius: 20px;
+    background: #F7F4EC;
+    border: 2px solid #C8C1B4;
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.06),
+      0 2px 0 rgba(255, 255, 255, 0.7);
+    padding: 22px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .q-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .q-index {
+    font-family: ui-monospace, monospace;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--accent-red);
+    letter-spacing: 1px;
+  }
+
+  .q-tag {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    background: rgba(27, 29, 33, 0.06);
+    padding: 4px 12px;
+    border-radius: 6px;
+  }
+
+  .q-text {
+    font-size: 32px;
+    line-height: 1.38;
+    font-weight: 900;
+    color: var(--ink);
+    letter-spacing: -0.4px;
+    margin: 10px 0 8px;
+    transition: opacity 0.18s ease, transform 0.22s ease;
+  }
+
+  .q-text.entering {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  .q-sub {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+
+  /* 底部压力刻度条（随犹豫时间实时上涨，逼出真实反应） */
+  .pressure-wrap {
+    margin-top: 12px;
+  }
+
+  .pressure-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+    font-family: ui-monospace, monospace;
+  }
+
+  .pressure-track {
+    height: 10px;
+    border-radius: 99px;
+    background: #DED8CC;
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.18);
+  }
+
+  .pressure-fill {
+    height: 100%;
+    width: 8%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #1F8A5B 0%, #E0911E 55%, #D93829 100%);
+    transition: width 0.06s linear;
+  }
+
+  /* 实体双色微动机械大按键（纯单击，物理键程反馈！） */
+  .button-deck {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    padding-top: 4px;
+  }
+
+  .mech-btn {
+    position: relative;
+    height: 132px;
+    border: none;
+    border-radius: 22px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.12s ease;
+    outline: none;
+  }
+
+  .mech-btn.yes {
+    background: linear-gradient(180deg, #28A36D 0%, var(--accent-green) 100%);
+    color: #FFFFFF;
+    box-shadow:
+      0 10px 0 var(--accent-green-lo),
+      0 16px 26px rgba(18, 92, 60, 0.35),
+      inset 0 2px 1px rgba(255, 255, 255, 0.35);
+  }
+
+  .mech-btn.no {
+    background: linear-gradient(180deg, #EB4D3D 0%, var(--accent-red) 100%);
+    color: #FFFFFF;
+    box-shadow:
+      0 10px 0 var(--accent-red-lo),
+      0 16px 26px rgba(158, 33, 21, 0.36),
+      inset 0 2px 1px rgba(255, 255, 255, 0.35);
+  }
+
+  .mech-btn.pressed,
+  .mech-btn:active {
+    transform: translateY(8px);
+  }
+
+  .mech-btn.yes.pressed,
+  .mech-btn.yes:active {
+    box-shadow:
+      0 2px 0 var(--accent-green-lo),
+      0 4px 10px rgba(18, 92, 60, 0.3),
+      inset 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  .mech-btn.no.pressed,
+  .mech-btn.no:active {
+    box-shadow:
+      0 2px 0 var(--accent-red-lo),
+      0 4px 10px rgba(158, 33, 21, 0.3),
+      inset 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  .mech-btn.locked {
+    filter: saturate(0.75) brightness(0.95);
+  }
+
+  .btn-main {
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: 2px;
+  }
+
+  .btn-code {
+    font-family: ui-monospace, monospace;
+    font-size: 15px;
+    font-weight: 800;
+    opacity: 0.86;
+    letter-spacing: 1.5px;
+  }
+
+  /* 机身底部热敏出纸槽装饰 */
+  .printer-slot {
+    height: 18px;
+    border-radius: 9px;
+    background: #14161A;
+    box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255,255,255,0.65);
+    margin-top: 2px;
+    position: relative;
+  }
+
+  .slot-hint {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-top: -6px;
+  }
+
+  /* =========================================================================
+     终极热敏小票结果层（从出纸槽缓缓吐出！绝对惊艳的实体印刷质感）
+     ========================================================================= */
+  .receipt-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 17, 21, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+    z-index: 20;
+  }
+
+  .receipt-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 小票严格置于左中安全区内 (left: 34px, width: 536px, top: 44px..1080px) */
+  .receipt-slot-hood {
+    position: absolute;
+    left: 26px;
+    top: 34px;
+    width: 552px;
+    height: 22px;
+    border-radius: 11px;
+    background: #0F1115;
+    border: 2px solid #3C414B;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+    z-index: 25;
+  }
+
+  .receipt-clip {
+    position: absolute;
+    left: 36px;
+    top: 46px;
+    width: 532px;
+    height: 1044px;
+    overflow: hidden;
+    z-index: 22;
+  }
+
+  .receipt-paper {
+    position: relative;
+    width: 100%;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(27, 29, 33, 0.015) 0px,
+        rgba(27, 29, 33, 0.015) 2px,
+        transparent 2px,
+        transparent 6px
+      ),
+      #FAF6EC;
+    color: var(--ink);
+    padding: 28px 28px 26px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+    transform: translateY(-102%);
+    transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .receipt-overlay.visible .receipt-paper {
+    transform: translateY(0);
+  }
+
+  /* 小票底部锯齿撕裂边 */
+  .receipt-paper::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -14px;
+    height: 14px;
+    background:
+      linear-gradient(135deg, #FAF6EC 50%, transparent 50%) 0 0 / 20px 14px repeat-x,
+      linear-gradient(225deg, #FAF6EC 50%, transparent 50%) 0 0 / 20px 14px repeat-x;
+  }
+
+  .rc-head {
+    text-align: center;
+    border-bottom: 2px dashed #BDB6A6;
+    padding-bottom: 14px;
+  }
+
+  .rc-subhead {
+    font-family: ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--ink-muted);
+  }
+
+  .rc-title {
+    font-size: 30px;
+    font-weight: 900;
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* 倾斜实体红墨印章 */
+  .rc-stamp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0 14px;
+    gap: 12px;
+  }
+
+  .rc-archetype {
+    flex: 1;
+  }
+
+  .rc-rarity {
+    display: inline-block;
+    font-family: ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 900;
+    background: var(--ink);
+    color: #FAF6EC;
+    padding: 3px 9px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  .rc-name {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  .rc-ink-stamp {
+    flex-shrink: 0;
+    border: 4px solid var(--accent-red);
+    color: var(--accent-red);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 20px;
+    font-weight: 900;
+    transform: rotate(-8deg);
+    line-height: 1.15;
+    text-align: center;
+    background: rgba(217, 56, 41, 0.05);
+  }
+
+  /* 6 题真实心电与毫秒实录表 */
+  .rc-log-box {
+    background: #F2ECE0;
+    border: 1.5px solid #D5CEC0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+
+  .rc-log-title {
+    display: flex;
+    justify-content: space-between;
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+  }
+
+  #receiptWaveCanvas {
+    display: block;
+    width: 100%;
+    height: 82px;
+    border-radius: 6px;
+    background: #FAF6EC;
+    border: 1px solid #DFD8CA;
+    margin-bottom: 10px;
+  }
+
+  .rc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: ui-monospace, monospace;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .rc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 4px;
+    border-bottom: 1px dotted #CFC7B7;
+  }
+
+  .rc-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .rc-tag-lie { color: var(--accent-red); font-weight: 900; }
+  .rc-tag-truth { color: var(--accent-green); font-weight: 900; }
+  .rc-tag-tough { color: var(--accent-amber); font-weight: 900; }
+
+  .rc-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .rc-metric {
+    background: #EFE9DC;
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+
+  .rc-metric-k {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .rc-metric-v {
+    font-family: ui-monospace, monospace;
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+
+  .rc-verdict-copy {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: #2B2E34;
+    padding: 10px 0;
+    border-top: 2px dashed #BDB6A6;
+    border-bottom: 2px dashed #BDB6A6;
+    margin-bottom: 12px;
+  }
+
+  .rc-footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .barcode {
+    height: 36px;
+    flex: 1;
+    background: repeating-linear-gradient(
+      90deg,
+      #1B1D21 0px, #1B1D21 3px,
+      transparent 3px, transparent 5px,
+      #1B1D21 5px, #1B1D21 6px,
+      transparent 6px, transparent 10px,
+      #1B1D21 10px, #1B1D21 14px,
+      transparent 14px, transparent 17px
+    );
+    opacity: 0.85;
+  }
+
+  .rc-share-note {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--accent-red);
+    text-align: right;
+  }
+
+  .rc-restart-btn {
+    width: 100%;
+    height: 66px;
+    border: none;
+    border-radius: 14px;
+    background: var(--ink);
+    color: #FAF6EC;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #000000;
+    transition: transform 0.06s ease;
+  }
+
+  .rc-restart-btn:active {
+    transform: translateY(3px);
+  }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <main class="machine-shell" id="machine">
+      <!-- 顶部工业铭牌与状态指示 -->
+      <header class="top-bar">
+        <div class="brand-group">
+          <span class="model-badge">POLY-09</span>
+          <span class="brand-title">心跳测谎仪</span>
+        </div>
+        <div class="top-right">
+          <div class="step-dots" id="stepDots">
+            <span class="step-dot active"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+          </div>
+          <button class="mute-switch" id="muteBtn" type="button" aria-label="静音开关">ON</button>
+        </div>
+      </header>
+
+      <!-- 实时物理走纸笔针视窗 -->
+      <section class="polygraph-bay">
+        <div class="telemetry-strip">
+          <div class="led-cluster">
+            <span class="led-bulb on-green" id="ledGreen"></span>
+            <span class="led-bulb" id="ledAmber"></span>
+            <span class="led-bulb" id="ledRed"></span>
+            <span class="status-readout ok" id="statusText">纸带监测中 · 请直觉作答</span>
+          </div>
+          <div class="timer-readout" id="timerReadout">0.00s</div>
+        </div>
+        <div class="paper-window">
+          <canvas id="polyCanvas" width="964" height="440"></canvas>
+          <div class="verdict-tag" id="verdictTag"></div>
+        </div>
+      </section>
+
+      <!-- 灵魂拷问冷白液晶屏 -->
+      <section class="question-panel">
+        <div>
+          <div class="q-meta">
+            <span class="q-index" id="qIndex">CASE 01 / 06</span>
+            <span class="q-tag" id="qTag">深夜真话</span>
+          </div>
+          <h1 class="q-text" id="qText"></h1>
+          <p class="q-sub" id="qSub"></p>
+        </div>
+        <div class="pressure-wrap">
+          <div class="pressure-head">
+            <span>心率波动 / 犹豫测谎监测</span>
+            <span id="pressureLabel">平稳 74 BPM</span>
+          </div>
+          <div class="pressure-track">
+            <div class="pressure-fill" id="pressureFill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 实体双色微动机械大按键（纯单击） -->
+      <section class="button-deck">
+        <button class="mech-btn yes" id="btnYes" type="button">
+          <span class="btn-main">是</span>
+          <span class="btn-code">YES / 承认</span>
+        </button>
+        <button class="mech-btn no" id="btnNo" type="button">
+          <span class="btn-main">否</span>
+          <span class="btn-code">NO / 否认</span>
+        </button>
+      </section>
+
+      <div class="printer-slot"></div>
+      <div class="slot-hint">仪器正在记录你的反应毫秒数 · 犹豫越久越容易露馅</div>
+    </main>
+
+    <!-- 终极热敏小票吐纸结果层 -->
+    <div class="receipt-overlay" id="receiptOverlay">
+      <div class="receipt-slot-hood"></div>
+      <div class="receipt-clip">
+        <article class="receipt-paper" id="receiptPaper">
+          <div class="rc-head">
+            <div class="rc-subhead" id="rcMeta">POLY-09 THERMAL REPORT · NO.0001</div>
+            <div class="rc-title">灵魂测谎实录小票</div>
+          </div>
+
+          <div class="rc-stamp-row">
+            <div class="rc-archetype">
+              <div class="rc-rarity" id="rcRarity">实测鉴定 · 图鉴 1/5</div>
+              <div class="rc-name" id="rcName">死鸭子嘴硬王</div>
+            </div>
+            <div class="rc-ink-stamp" id="rcStamp">嘴硬<br>实锤</div>
+          </div>
+
+          <div class="rc-log-box">
+            <div class="rc-log-title">
+              <span>6段真实心电波形</span>
+              <span id="rcWorst">最心虚：Q3</span>
+            </div>
+            <canvas id="receiptWaveCanvas" width="880" height="150"></canvas>
+            <div class="rc-rows" id="rcRows"></div>
+          </div>
+
+          <div class="rc-metrics">
+            <div class="rc-metric">
+              <div class="rc-metric-k">平均反应</div>
+              <div class="rc-metric-v" id="rcAvgTime">1.42s</div>
+            </div>
+            <div class="rc-metric">
+              <div class="rc-metric-k">露馅/嘴硬</div>
+              <div class="rc-metric-v" id="rcLieCount">3 题</div>
+            </div>
+            <div class="rc-metric">
+              <div class="rc-metric-k">坦诚指数</div>
+              <div class="rc-metric-v" id="rcHonesty">64%</div>
+            </div>
+          </div>
+
+          <p class="rc-verdict-copy" id="rcCopy"></p>
+
+          <div class="rc-footer-bar">
+            <div class="barcode"></div>
+            <div class="rc-share-note" id="rcShareNote">截图晒出你的毫秒记录<br>敢不敢让朋友测一遍？</div>
+          </div>
+
+          <button class="rc-restart-btn" id="restartBtn" type="button">撕掉小票 · 重新测谎</button>
+        </article>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. 9:16 舞台等比自适应缩放（零裁切、高清 DOM 排版）
+  // =========================================================================
+  const stage = document.getElementById('stage');
+  function fitStage() {
+    const scale = Math.min(window.innerWidth / 720, window.innerHeight / 1280);
+    stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  }
+  window.addEventListener('resize', fitStage);
+  fitStage();
+
+  // =========================================================================
+  // 2. 扎心真话库（6 题真实行为测谎：根据「是/否 + 反应毫秒数」动态识破）
+  // =========================================================================
+  const CASES = [
+    {
+      tag: '微信暗流',
+      short: '舍不得删的人',
+      q: '微信列表里，是不是躺着一个嘴上说算了、却一直没删的人？',
+      sub: '提示：超过 2.2 秒才回答，机器将自动判定心虚波动。',
+      yesFast: { kind: 'truth', label: '坦诚得让人心疼 · 至少没骗机器' },
+      yesSlow: { kind: 'lie',   label: '犹豫这么久才承认 · 你脑海刚闪过他名字吧' },
+      noFast:  { kind: 'tough', label: '秒答“否”！典型的条件反射式嘴硬' },
+      noSlow:  { kind: 'lie',   label: '停顿露馅！刚把聊天记录在心里翻了一遍吧' }
+    },
+    {
+      tag: '深夜自白',
+      short: '嘴硬说要早睡',
+      q: '昨晚临睡前，你是不是又立了“今天绝不熬夜”的假 Flag？',
+      sub: '笔针正在采样你的微停顿，别试着假装规律作息。',
+      yesFast: { kind: 'truth', label: '爽快认栽 · 熬夜人从不辩解' },
+      yesSlow: { kind: 'tough', label: '算了下昨晚几点睡？看来不止一点钟' },
+      noFast:  { kind: 'truth', label: '干脆否认 · 你居然已经放弃立 Flag 了？' },
+      noSlow:  { kind: 'lie',   label: '心电飙红！昨晚凌晨刷手机的不是你？' }
+    },
+    {
+      tag: '职场真心',
+      short: '想原地辞职',
+      q: '如果现在不用担心钱，明天早上你还会去干现在的事吗？',
+      sub: '注意呼吸节奏，手指悬停太久会直接拉响警报。',
+      yesFast: { kind: 'tough', label: '秒答“是”！要么真热爱，要么演给老板看' },
+      yesSlow: { kind: 'lie',   label: '波峰炸裂！说这句话时连你自己都不信吧' },
+      noFast:  { kind: 'truth', label: '0 帧起手秒选“否” · 全网最真实的打工人' },
+      noSlow:  { kind: 'truth', label: '纠结了两秒还是诚实了 · 搞钱确实不容易' }
+    },
+    {
+      tag: '社交面具',
+      short: '装作没看见',
+      q: '有没有过明明捧着手机，却故意等半小时再回对方消息？',
+      sub: '已读不回的微心理，通常会让反应时间悄悄拉长。',
+      yesFast: { kind: 'truth', label: '承认得极其丝滑 · 成熟大人的社交缓冲期' },
+      yesSlow: { kind: 'tough', label: '犹豫着点了“是” · 脑中浮现好几个聊天框' },
+      noFast:  { kind: 'tough', label: '否认太快反常！你确定每次都秒回？' },
+      noSlow:  { kind: 'lie',   label: '测谎红灯！你只是怕显得太冷漠不敢承认' }
+    },
+    {
+      tag: '内心防线',
+      short: '说没事其实很累',
+      q: '最近一个月，你真的像朋友圈或别人眼里那样过得很轻松吗？',
+      sub: '不用逞强，这台机器只看你的真实停顿。',
+      yesFast: { kind: 'tough', label: '脱口而出说轻松 · 习惯性报喜不报忧实锤' },
+      yesSlow: { kind: 'lie',   label: '剧烈锯齿波！这声“轻松”明显说得很勉强' },
+      noFast:  { kind: 'truth', label: '诚实按下“否” · 辛苦了，别一个人硬扛' },
+      noSlow:  { kind: 'truth', label: '深吸一口气才按下“否” · 这次终于没嘴硬' }
+    },
+    {
+      tag: '终极一问',
+      short: '现在想立刻出发',
+      q: '如果此刻给你一张不限目的地的单程票，你会毫不犹豫离开吗？',
+      sub: '最后一次采样，结束后立即打印你的灵魂实录小票。',
+      yesFast: { kind: 'truth', label: '毫无迟疑 · 你的灵魂早就在路上了' },
+      yesSlow: { kind: 'truth', label: '虽然想走，但心里还是牵挂着某些人和事' },
+      noFast:  { kind: 'truth', label: '秒答不走 · 此刻的烟火气里还有你留恋的' },
+      noSlow:  { kind: 'lie',   label: '波形剧烈抖动 · 你嘴上说不走，心里动摇了' }
+    }
+  ];
+
+  const ARCHETYPES = [
+    {
+      id: 'mouth_hard',
+      name: '顶级死鸭子嘴硬',
+      stamp: '嘴硬\n实锤',
+      copy: '你的手指比心跳快，习惯用秒答掩饰真实情绪。嘴上总说“无所谓、挺好的”，但测谎纸带已经把你按不住的微停顿全记下来了。'
+    },
+    {
+      id: 'overthinker',
+      name: '深夜高敏思考者',
+      stamp: '犹豫\n拉满',
+      copy: '面对扎心问题你总是忍不住先在心里过一遍电影，波形起起伏伏。不是爱撒谎，而是你太容易顾及体面、把真实想法藏在最后。'
+    },
+    {
+      id: 'straight',
+      name: '人间坦荡直球王',
+      stamp: '极度\n坦诚',
+      copy: '测谎仪在你面前几乎失业！爱就承认、累就直说、想躺平也绝不遮掩，这种毫不拧巴的精神状态领先全网 90% 的成年人。'
+    },
+    {
+      id: 'poker_face',
+      name: '情绪隐藏大师',
+      stamp: '深藏\n不露',
+      copy: '平时在社交场合永远是情绪最稳的那个，连仪器都差点被你骗过去，唯独碰到那道最戳心的问题时，红笔悄悄出卖了你。'
+    },
+    {
+      id: 'escape_soul',
+      name: '随时准备出逃派',
+      stamp: '灵魂\n在逃',
+      copy: '人还坐在原地，精神早就买好去海边的机票了。别再拿“明天早睡”哄自己，找个周末彻底关机放空一天吧。'
+    }
+  ];
+
+  // =========================================================================
+  // 3. 实体机械 WebAudio 合成音效（青轴开关 / 心跳 / 警报 / 热敏打印机滋滋声）
+  // =========================================================================
+  const AudioEngine = {
+    ctx: null,
+    muted: false,
+    noiseBuf: null,
+
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        const len = this.ctx.sampleRate * 0.5;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+
+    vibrate(pat) {
+      if (this.muted) return;
+      try { if (navigator && navigator.vibrate) navigator.vibrate(pat); } catch (_) {}
+    },
+
+    // 实体机械青轴微动按键声
+    playMechClick() {
+      this.vibrate([18]);
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1450, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.032);
+      g.gain.setValueAtTime(0.26, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+
+      if (this.noiseBuf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'highpass';
+        f.frequency.value = 2400;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.18, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+        src.connect(f).connect(ng).connect(this.ctx.destination);
+        src.start(now);
+        src.stop(now + 0.03);
+      }
+    },
+
+    // 低沉心跳“咚”
+    playHeartbeat(stress) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(76 + stress * 28, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+      g.gain.setValueAtTime(0.08 + stress * 0.1, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    },
+
+    // 识破撒谎/嘴硬蜂鸣 vs 坦诚滴声
+    playVerdict(kind) {
+      if (kind === 'lie') this.vibrate([32, 24, 48]);
+      else this.vibrate([16, 20, 22]);
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (kind === 'lie') {
+        [340, 275].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          const t = now + i * 0.095;
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.09, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          osc.connect(g).connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        });
+      } else {
+        const f = kind === 'truth' ? 660 : 520;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.25, now + 0.14);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+    },
+
+    // 热敏打印机吐纸“滋滋咔哒”声
+    playThermalPrint() {
+      this.vibrate([15, 25, 15, 25, 15, 25, 45]);
+      if (this.muted || !this.ctx || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      for (let i = 0; i < 6; i++) {
+        const t = now + i * 0.12;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = 1800 + (i % 2) * 500;
+        f.Q.value = 3.0;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.08, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        src.connect(f).connect(g).connect(this.ctx.destination);
+        src.start(t);
+        src.stop(t + 0.1);
+      }
+    }
+  };
+
+  // =========================================================================
+  // 4. DOM 引用与测谎仪状态机
+  // =========================================================================
+  const UNLOCK_KEY = 'poly09_unlocked_v1';
+  const els = {
+    machine: document.getElementById('machine'),
+    dots: Array.from(document.querySelectorAll('.step-dot')),
+    muteBtn: document.getElementById('muteBtn'),
+    ledGreen: document.getElementById('ledGreen'),
+    ledAmber: document.getElementById('ledAmber'),
+    ledRed: document.getElementById('ledRed'),
+    statusText: document.getElementById('statusText'),
+    timerReadout: document.getElementById('timerReadout'),
+    verdictTag: document.getElementById('verdictTag'),
+    qIndex: document.getElementById('qIndex'),
+    qTag: document.getElementById('qTag'),
+    qText: document.getElementById('qText'),
+    qSub: document.getElementById('qSub'),
+    pressureLabel: document.getElementById('pressureLabel'),
+    pressureFill: document.getElementById('pressureFill'),
+    btnYes: document.getElementById('btnYes'),
+    btnNo: document.getElementById('btnNo'),
+    receiptOverlay: document.getElementById('receiptOverlay'),
+    rcMeta: document.getElementById('rcMeta'),
+    rcRarity: document.getElementById('rcRarity'),
+    rcName: document.getElementById('rcName'),
+    rcStamp: document.getElementById('rcStamp'),
+    rcWorst: document.getElementById('rcWorst'),
+    rcRows: document.getElementById('rcRows'),
+    rcAvgTime: document.getElementById('rcAvgTime'),
+    rcLieCount: document.getElementById('rcLieCount'),
+    rcHonesty: document.getElementById('rcHonesty'),
+    rcCopy: document.getElementById('rcCopy'),
+    restartBtn: document.getElementById('restartBtn')
+  };
+
+  const polyCanvas = document.getElementById('polyCanvas');
+  const pctx = polyCanvas.getContext('2d');
+  const WAVE_LEN = 220;
+
+  const state = {
+    phase: 'quiz', // 'quiz' | 'receipt'
+    idx: 0,
+    elapsedOnQ: 0,
+    locked: false,
+    paused: false,
+    clock: 0,
+    beatAccum: 0,
+    spike: 0,
+    stress: 0,
+    records: [], // { short, answer, time, kind, peak }
+    wave: new Array(WAVE_LEN).fill(0),
+    gridOffset: 0,
+    receiptLockUntil: 0,
+    serialNo: 1000 + Math.floor(Math.random() * 8900)
+  };
+
+  function saveUnlock(id) {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(UNLOCK_KEY) || '[]'); } catch (_) {}
+    if (!Array.isArray(arr)) arr = [];
+    if (!arr.includes(id)) {
+      arr.push(id);
+      try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(arr)); } catch (_) {}
+    }
+    return arr.length;
+  }
+
+  function renderQuestion() {
+    const item = CASES[state.idx];
+    els.qIndex.textContent = `CASE 0${state.idx + 1} / 06`;
+    els.qTag.textContent = item.tag;
+    els.qText.classList.add('entering');
+    els.qText.textContent = item.q;
+    els.qSub.textContent = item.sub;
+    requestAnimationFrame(() => els.qText.classList.remove('entering'));
+
+    els.dots.forEach((dot, i) => {
+      dot.className = 'step-dot' + (i < state.idx ? ' done' : (i === state.idx ? ' active' : ''));
+    });
+
+    els.verdictTag.className = 'verdict-tag';
+    els.btnYes.classList.remove('locked', 'pressed');
+    els.btnNo.classList.remove('locked', 'pressed');
+    state.elapsedOnQ = 0;
+    state.locked = false;
+  }
+
+  function updateLeds(mode, text) {
+    els.ledGreen.className = 'led-bulb' + (mode === 'ok' ? ' on-green' : '');
+    els.ledAmber.className = 'led-bulb' + (mode === 'warn' ? ' on-amber' : '');
+    els.ledRed.className = 'led-bulb' + (mode === 'danger' ? ' on-red' : '');
+    els.statusText.className = 'status-readout ' + mode;
+    els.statusText.textContent = text;
+  }
+
+  function answer(isYes) {
+    if (state.phase !== 'quiz' || state.locked) return;
+    AudioEngine.unlock();
+    state.locked = true;
+
+    const btn = isYes ? els.btnYes : els.btnNo;
+    btn.classList.add('pressed');
+    els.btnYes.classList.add('locked');
+    els.btnNo.classList.add('locked');
+    AudioEngine.playMechClick();
+
+    const item = CASES[state.idx];
+    const rt = Math.max(0.18, state.elapsedOnQ);
+    const isSlow = rt >= 2.2;
+    const outcome = isYes
+      ? (isSlow ? item.yesSlow : item.yesFast)
+      : (isSlow ? item.noSlow : item.noFast);
+
+    // 触发笔针剧烈振幅峰值 + 机身微震
+    const peak = outcome.kind === 'lie' ? 0.96 : (outcome.kind === 'tough' ? 0.72 : 0.36);
+    state.spike = peak;
+
+    if (outcome.kind === 'lie') {
+      els.machine.classList.remove('shake');
+      void els.machine.offsetWidth;
+      els.machine.classList.add('shake');
+      updateLeds('danger', `检测到剧烈波动 · 停顿 ${rt.toFixed(2)}s`);
+    } else if (outcome.kind === 'tough') {
+      updateLeds('warn', `条件反射嘴硬 · 反应 ${rt.toFixed(2)}s`);
+    } else {
+      updateLeds('ok', `心率平稳通过 · 反应 ${rt.toFixed(2)}s`);
+    }
+
+    AudioEngine.playVerdict(outcome.kind);
+    els.verdictTag.textContent = `[${rt.toFixed(2)}s] ${outcome.label}`;
+    els.verdictTag.className = `verdict-tag ${outcome.kind} show`;
+
+    state.records.push({
+      short: item.short,
+      answer: isYes ? '是' : '否',
+      time: rt,
+      kind: outcome.kind,
+      peak
+    });
+
+    setTimeout(() => {
+      if (state.phase !== 'quiz') return;
+      if (state.idx < CASES.length - 1) {
+        state.idx += 1;
+        renderQuestion();
+      } else {
+        showReceipt();
+      }
+    }, 1020);
+  }
+
+  function drawReceiptWaves() {
+    const rc = document.getElementById('receiptWaveCanvas');
+    const rctx = rc.getContext('2d');
+    const rw = rc.width;
+    const rh = rc.height;
+    rctx.clearRect(0, 0, rw, rh);
+
+    // 淡复古坐标方格
+    rctx.strokeStyle = 'rgba(180, 165, 140, 0.3)';
+    rctx.lineWidth = 1;
+    for (let x = 0; x < rw; x += 28) {
+      rctx.beginPath(); rctx.moveTo(x, 0); rctx.lineTo(x, rh); rctx.stroke();
+    }
+    for (let y = 0; y < rh; y += 25) {
+      rctx.beginPath(); rctx.moveTo(0, y); rctx.lineTo(rw, y); rctx.stroke();
+    }
+
+    const segW = rw / 6;
+    const midY = rh / 2;
+
+    state.records.forEach((rec, idx) => {
+      const startX = idx * segW;
+      rctx.beginPath();
+      rctx.lineWidth = 3;
+      rctx.strokeStyle = rec.kind === 'lie' ? '#D93829' : (rec.kind === 'tough' ? '#D98218' : '#1F8A5B');
+
+      for (let i = 0; i <= 28; i++) {
+        const f = i / 28;
+        const x = startX + f * segW;
+        const env = Math.sin(f * Math.PI);
+        const amp = (14 + rec.peak * 48) * env;
+        const y = midY + Math.sin(f * Math.PI * (rec.kind === 'lie' ? 9 : 4)) * amp;
+        if (i === 0) rctx.moveTo(x, y);
+        else rctx.lineTo(x, y);
+      }
+      rctx.stroke();
+
+      // 题号角标
+      rctx.fillStyle = '#6C6960';
+      rctx.font = 'bold 18px monospace';
+      rctx.fillText(`Q${idx + 1}`, startX + 8, 22);
+    });
+  }
+
+  function showReceipt() {
+    state.phase = 'receipt';
+    state.receiptLockUntil = performance.now() + 750;
+    AudioEngine.playThermalPrint();
+
+    const recs = state.records;
+    const avg = recs.reduce((s, r) => s + r.time, 0) / recs.length;
+    const lieCount = recs.filter((r) => r.kind === 'lie').length;
+    const toughCount = recs.filter((r) => r.kind === 'tough').length;
+    const truthCount = recs.filter((r) => r.kind === 'truth').length;
+    const honesty = Math.max(18, Math.min(98, Math.round(94 - lieCount * 18 - toughCount * 9)));
+
+    // 找出最心虚/反应最慢的一题
+    let worstIdx = 0;
+    recs.forEach((r, i) => { if (r.time > recs[worstIdx].time) worstIdx = i; });
+
+    // 根据真实行为组合判定人格
+    let arch = ARCHETYPES[3];
+    if (toughCount >= 2 && avg < 2.1) arch = ARCHETYPES[0];
+    else if (lieCount >= 2 || avg >= 2.3) arch = ARCHETYPES[1];
+    else if (truthCount >= 4) arch = ARCHETYPES[2];
+    else if (recs[5] && recs[5].answer === '是' && recs[2] && recs[2].answer === '否') arch = ARCHETYPES[4];
+
+    const unlocked = saveUnlock(arch.id);
+    els.rcMeta.textContent = `POLY-09 THERMAL REPORT · NO.${state.serialNo}`;
+    els.rcRarity.textContent = `实测鉴定 · 收集图鉴 ${unlocked}/${ARCHETYPES.length}`;
+    els.rcName.textContent = arch.name;
+    els.rcStamp.innerHTML = arch.stamp.replace('\n', '<br>');
+    els.rcWorst.textContent = `最心虚：Q${worstIdx + 1} (${recs[worstIdx].time.toFixed(2)}s)`;
+    els.rcAvgTime.textContent = `${avg.toFixed(2)}s`;
+    els.rcLieCount.textContent = `${lieCount + toughCount} 题`;
+    els.rcHonesty.textContent = `${honesty}%`;
+    els.rcCopy.textContent = `${arch.copy} 尤其是第 ${worstIdx + 1} 题「${recs[worstIdx].short}」，你足足停顿了 ${recs[worstIdx].time.toFixed(2)} 秒。`;
+
+    // 渲染 6 行真实毫秒实录
+    els.rcRows.innerHTML = recs.map((r, i) => {
+      const cls = r.kind === 'lie' ? 'rc-tag-lie' : (r.kind === 'tough' ? 'rc-tag-tough' : 'rc-tag-truth');
+      const lbl = r.kind === 'lie' ? '心虚露馅' : (r.kind === 'tough' ? (r.time >= 2.2 ? '嘴硬纠结' : '嘴硬秒答') : '平稳真话');
+      return `<div class="rc-row">
+        <span>0${i + 1}. ${r.short} [${r.answer}]</span>
+        <span>${r.time.toFixed(2)}s · <b class="${cls}">${lbl}</b></span>
+      </div>`;
+    }).join('');
+
+    drawReceiptWaves();
+    els.receiptOverlay.classList.add('visible');
+  }
+
+  function resetAll() {
+    state.phase = 'quiz';
+    state.idx = 0;
+    state.records = [];
+    state.spike = 0;
+    state.stress = 0;
+    state.serialNo += 1;
+    els.receiptOverlay.classList.remove('visible');
+    updateLeds('ok', '纸带监测中 · 请直觉作答');
+    renderQuestion();
+  }
+
+  // =========================================================================
+  // 5. 纯单击事件与切后台自动暂停
+  // =========================================================================
+  els.btnYes.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return;
+    e.preventDefault();
+    answer(true);
+  });
+  els.btnNo.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return;
+    e.preventDefault();
+    answer(false);
+  });
+  els.muteBtn.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return;
+    e.preventDefault();
+    AudioEngine.unlock();
+    AudioEngine.muted = !AudioEngine.muted;
+    els.muteBtn.textContent = AudioEngine.muted ? 'OFF' : 'ON';
+    els.muteBtn.classList.toggle('muted', AudioEngine.muted);
+  });
+  els.restartBtn.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return;
+    e.preventDefault();
+    if (performance.now() < state.receiptLockUntil) return;
+    AudioEngine.unlock();
+    AudioEngine.playMechClick();
+    resetAll();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    state.paused = document.hidden;
+    if (document.hidden && AudioEngine.ctx && AudioEngine.ctx.state === 'running') {
+      AudioEngine.ctx.suspend().catch(() => {});
+    } else if (!document.hidden && AudioEngine.ctx && AudioEngine.ctx.state === 'suspended' && !AudioEngine.muted) {
+      AudioEngine.ctx.resume().catch(() => {});
+    }
+  });
+  window.addEventListener('blur', () => { state.paused = true; });
+  window.addEventListener('focus', () => { state.paused = false; });
+
+  // =========================================================================
+  // 6. 60fps 实体机械走纸笔针渲染循环（让机器永远是“活”的！）
+  // =========================================================================
+  function updateAndDrawPolygraph(dt) {
+    if (state.paused) return;
+    state.clock += dt;
+
+    if (state.phase === 'quiz' && !state.locked) {
+      state.elapsedOnQ += dt;
+      const t = state.elapsedOnQ;
+      state.stress = Math.min(1, t / 3.4);
+
+      els.timerReadout.textContent = `${t.toFixed(2)}s`;
+      els.timerReadout.classList.toggle('hesitating', t >= 2.2);
+
+      const bpm = Math.round(74 + state.stress * 62 + Math.sin(state.clock * 4) * 3);
+      els.pressureFill.style.width = `${Math.min(100, 10 + state.stress * 90)}%`;
+      els.pressureLabel.textContent = t >= 2.2 ? `心虚预警 ${bpm} BPM` : (t >= 1.2 ? `波动上升 ${bpm} BPM` : `平稳 ${bpm} BPM`);
+
+      if (t >= 2.2) updateLeds('danger', '停顿过久 · 正在触发撒谎警报');
+      else if (t >= 1.2) updateLeds('warn', '监测到细微犹豫 · 请直觉按键');
+      else updateLeds('ok', '纸带监测中 · 请直觉作答');
+
+      // 随犹豫加快的心跳低音（首次交互解锁音频后生效）
+      const interval = Math.max(0.42, 0.92 - state.stress * 0.45);
+      state.beatAccum += dt;
+      if (state.beatAccum >= interval) {
+        state.beatAccum = 0;
+        AudioEngine.playHeartbeat(state.stress);
+      }
+    }
+
+    state.spike = Math.max(0, state.spike - dt * 1.45);
+    state.gridOffset = (state.gridOffset + dt * 96) % 36;
+
+    // 采样新波形点推进纸带
+    const amp = 0.08 + state.stress * 0.44 + state.spike * 0.85;
+    const waveVal =
+      Math.sin(state.clock * (12 + state.stress * 16)) * amp * 0.6 +
+      Math.sin(state.clock * 31) * amp * 0.4;
+    state.wave.shift();
+    state.wave.push(Math.max(-0.96, Math.min(0.96, waveVal)));
+
+    // 绘制米白热敏走纸格网
+    const cw = polyCanvas.width;
+    const ch = polyCanvas.height;
+    pctx.fillStyle = '#FAF5E8';
+    pctx.fillRect(0, 0, cw, ch);
+
+    pctx.strokeStyle = 'rgba(182, 162, 130, 0.34)';
+    pctx.lineWidth = 2;
+    for (let x = -state.gridOffset; x < cw; x += 36) {
+      pctx.beginPath(); pctx.moveTo(x, 0); pctx.lineTo(x, ch); pctx.stroke();
+    }
+    for (let y = 20; y < ch; y += 36) {
+      pctx.beginPath(); pctx.moveTo(0, y); pctx.lineTo(cw, y); pctx.stroke();
+    }
+
+    // 警戒上下红虚线
+    pctx.save();
+    pctx.setLineDash([10, 10]);
+    pctx.strokeStyle = 'rgba(217, 56, 41, 0.32)';
+    pctx.lineWidth = 2;
+    pctx.beginPath();
+    pctx.moveTo(0, 72); pctx.lineTo(cw, 72);
+    pctx.moveTo(0, ch - 72); pctx.lineTo(cw, ch - 72);
+    pctx.stroke();
+    pctx.restore();
+
+    // 红色墨水笔迹波形（笔尖位于右侧 82% 处）
+    const penX = cw * 0.82;
+    const midY = ch * 0.5;
+    const maxY = ch * 0.41;
+
+    pctx.beginPath();
+    pctx.strokeStyle = '#D93829';
+    pctx.lineWidth = 4.5;
+    pctx.lineJoin = 'round';
+    pctx.lineCap = 'round';
+    for (let i = 0; i < WAVE_LEN; i++) {
+      const x = (i / (WAVE_LEN - 1)) * penX;
+      const y = midY + state.wave[i] * maxY;
+      if (i === 0) pctx.moveTo(x, y);
+      else pctx.lineTo(x, y);
+    }
+    pctx.stroke();
+
+    // 右侧精密金属机械摇臂 + 笔尖（物理感灵魂！）
+    const tipY = midY + state.wave[WAVE_LEN - 1] * maxY;
+    const pivotX = cw - 34;
+    const pivotY = midY;
+
+    // 金属臂投影
+    pctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+    pctx.lineWidth = 10;
+    pctx.beginPath();
+    pctx.moveTo(pivotX, pivotY + 8);
+    pctx.lineTo(penX, tipY + 8);
+    pctx.stroke();
+
+    // 拉丝铝摇臂
+    pctx.strokeStyle = '#2B2F36';
+    pctx.lineWidth = 9;
+    pctx.beginPath();
+    pctx.moveTo(pivotX, pivotY);
+    pctx.lineTo(penX, tipY);
+    pctx.stroke();
+
+    // 笔尖红墨珠
+    pctx.fillStyle = '#D93829';
+    pctx.beginPath();
+    pctx.arc(penX, tipY, 8, 0, Math.PI * 2);
+    pctx.fill();
+
+    // 右侧轴承旋钮
+    pctx.fillStyle = '#393E46';
+    pctx.strokeStyle = '#14161A';
+    pctx.lineWidth = 4;
+    pctx.beginPath();
+    pctx.arc(pivotX, pivotY, 22, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.stroke();
+    pctx.fillStyle = '#E8E4DC';
+    pctx.beginPath();
+    pctx.arc(pivotX, pivotY, 7, 0, Math.PI * 2);
+    pctx.fill();
+  }
+
+  renderQuestion();
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    updateAndDrawPolygraph(dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
